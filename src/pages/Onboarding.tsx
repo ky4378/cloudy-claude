@@ -11,7 +11,9 @@ import { PLAN_HIGHLIGHTS, PLAN_META } from "@/convex/lib/planLimits";
 import { BUSINESS_TYPES, GOALS } from "@/convex/lib/strategy";
 import { cn } from "@/lib/utils";
 import { usePageMeta } from "@/hooks/use-page-meta";
-import { useAction, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
+import { TRIAL_HOURS } from "@/convex/lib/trial";
+import { errorMessage } from "@/components/app/useAppData";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Loader2, Sparkles, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
@@ -405,6 +407,8 @@ export default function Onboarding() {
   const verifyCheckout = useAction(api.stripe.verifyCheckout);
   const myBusiness = useQuery(api.businesses.myBusiness);
   const usage = useQuery(api.billing.getUsage);
+  const startTrial = useMutation(api.trial.startTrial);
+  const [trialBusy, setTrialBusy] = useState(false);
 
   const [step, setStep] = useState(0);
   const [form, setForm] = useState<FormState>(() => {
@@ -592,6 +596,27 @@ export default function Onboarding() {
     }
   };
 
+  const handleStartTrial = async () => {
+    if (trialBusy || !pendingFormData.current) return;
+    setTrialBusy(true);
+    setError(null);
+    // We generate below; stop the auto-generate effect from also firing.
+    autoGenProcessed.current = true;
+    try {
+      await startTrial();
+      setShowPlanSelection(false);
+      setGenerating(true);
+      toast.success(`Your ${TRIAL_HOURS}-hour free trial has started.`);
+      await proceedWithGeneration(pendingFormData.current);
+    } catch (e) {
+      const message = errorMessage(e, "Couldn't start your free trial.");
+      setError(message);
+      toast.error(message);
+    } finally {
+      setTrialBusy(false);
+    }
+  };
+
   const handlePlanSelect = async (plan: "starter" | "growth" | "pro") => {
     setSelectedPlan(plan);
     setError(null);
@@ -699,7 +724,9 @@ export default function Onboarding() {
 
   const planNotice =
     usage && !usage.hasSubscription
-      ? "You'll complete payment via Stripe after clicking 'Generate my 30-day plan'."
+      ? usage.trialAvailable
+        ? "Next you can start a free 3-day trial (no card needed) or choose a plan."
+        : "You'll complete payment via Stripe after clicking 'Generate my 30-day plan'."
       : null;
 
   const current = STEPS[step];
@@ -1025,6 +1052,25 @@ export default function Onboarding() {
               <div className="p-8">
                 <h2 className="text-3xl font-bold mb-2">Choose Your Plan</h2>
                 <p className="text-secondary-text mb-8">Select the plan that works best for your business</p>
+
+                {usage?.trialAvailable && (
+                  <div className="mb-8 flex flex-col gap-4 rounded-xl border-2 border-ink p-6 sm:flex-row sm:items-center">
+                    <div className="flex-1">
+                      <h3 className="text-xl font-bold">Start with a 3-day free trial</h3>
+                      <p className="mt-1 text-sm text-secondary-text">
+                        Use every tool free for {TRIAL_HOURS} hours, no card needed. When it ends,
+                        choose any plan below to keep going.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => void handleStartTrial()}
+                      disabled={trialBusy || generating}
+                      className="shrink-0 rounded-lg bg-primary px-6 py-2.5 font-medium text-white hover:opacity-90 disabled:opacity-50"
+                    >
+                      {trialBusy ? "Starting..." : "Start free trial"}
+                    </button>
+                  </div>
+                )}
 
                 <div className="grid md:grid-cols-3 gap-6 mb-8">
                   {(['starter', 'growth', 'pro'] as const).map((planId) => {

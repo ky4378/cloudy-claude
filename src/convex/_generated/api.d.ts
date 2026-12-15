@@ -33,6 +33,7 @@ import type * as lib_planLimits from "../lib/planLimits.js";
 import type * as lib_research from "../lib/research.js";
 import type * as lib_strategy from "../lib/strategy.js";
 import type * as lib_trends from "../lib/trends.js";
+import type * as lib_trial from "../lib/trial.js";
 import type * as lib_voice from "../lib/voice.js";
 import type * as plan from "../plan.js";
 import type * as stripe from "../stripe.js";
@@ -40,6 +41,7 @@ import type * as stripeStatus from "../stripeStatus.js";
 import type * as stripeWebhook from "../stripeWebhook.js";
 import type * as supabase from "../supabase.js";
 import type * as supabaseStatus from "../supabaseStatus.js";
+import type * as trial from "../trial.js";
 import type * as users from "../users.js";
 import type * as waitlist from "../waitlist.js";
 
@@ -75,6 +77,7 @@ declare const fullApi: ApiFromModules<{
   "lib/research": typeof lib_research;
   "lib/strategy": typeof lib_strategy;
   "lib/trends": typeof lib_trends;
+  "lib/trial": typeof lib_trial;
   "lib/voice": typeof lib_voice;
   plan: typeof plan;
   stripe: typeof stripe;
@@ -82,6 +85,7 @@ declare const fullApi: ApiFromModules<{
   stripeWebhook: typeof stripeWebhook;
   supabase: typeof supabase;
   supabaseStatus: typeof supabaseStatus;
+  trial: typeof trial;
   users: typeof users;
   waitlist: typeof waitlist;
 }>;

@@ -91,6 +91,29 @@ export const videoScriptValidator = v.object({
   broll: v.array(v.string()),
 });
 
+export const shotListValidator = v.object({
+  generatedAt: v.number(),
+  source: v.union(v.literal("ai"), v.literal("engine")),
+  template: v.string(),
+  goal: v.string(),
+  filmingTime: v.string(),
+  videoLength: v.string(),
+  clips: v.array(
+    v.object({
+      label: v.string(),
+      start: v.string(),
+      end: v.string(),
+      framing: v.string(), // closeup | overhead | medium | wide | selfie | pov
+      camera: v.string(),
+      action: v.string(),
+      onScreenText: v.string(),
+      textPlacement: v.string(), // top | center
+    }),
+  ),
+  audio: v.string(),
+  filmed: v.array(v.number()),
+});
+
 const schema = defineSchema(
   {
     // default auth tables using convex auth.
@@ -174,6 +197,7 @@ const schema = defineSchema(
       hook: v.optional(v.string()),
       photoInstructions: v.string(), // what to film / take
       videoScript: v.optional(videoScriptValidator),
+      shotList: v.optional(shotListValidator), // "Point & Shoot" filming checklist
       captionShort: v.string(),
       captionLong: v.string(),
       cta: v.string(),
@@ -221,6 +245,8 @@ const schema = defineSchema(
       rating: v.number(), // 1..5
       whatWorks: v.optional(v.string()),
       improve: v.optional(v.string()),
+      // Which free-trial check-in this answers (trial_3h | trial_2d | trial_last).
+      stage: v.optional(v.string()),
       createdAt: v.number(),
     })
       .index("by_business", ["businessId"])
@@ -239,6 +265,9 @@ const schema = defineSchema(
       cancelAtPeriodEnd: v.boolean(),
       currentPeriodStart: v.optional(v.number()),
       currentPeriodEnd: v.optional(v.number()),
+      // Free-trial rows only: when the 72-hour trial ends. Ignored once the
+      // row has a Stripe subscription.
+      trialEndsAt: v.optional(v.number()),
       // Per-period usage — reset automatically when the billing period rolls
       // over. `credits` is the AI-credit meter shown in the app; the other
       // counters back the per-feature limits in lib/planLimits.ts.
@@ -263,6 +292,18 @@ const schema = defineSchema(
     })
       .index("by_user", ["userId"])
       .index("by_customer", ["stripeCustomerId"]),
+
+    // One row per free trial started — keyed by email so each email only
+    // ever gets one 72-hour trial, even across accounts.
+    trials: defineTable({
+      userId: v.id("users"),
+      email: v.string(), // lowercased
+      startedAt: v.number(),
+      endsAt: v.number(),
+      emailsSent: v.optional(v.array(v.string())), // feedback stages emailed
+    })
+      .index("by_email", ["email"])
+      .index("by_user", ["userId"]),
 
     // Cached live trends from Instagram/TikTok + third-party APIs (refreshed daily).
     // Used to inject real-time trending content into plan generation.

@@ -1,5 +1,5 @@
 import { api } from "@/convex/_generated/api";
-import { useAction, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import { CheckoutOverlay } from "@/components/pilot/CheckoutOverlay";
 import { GlassBackdrop } from "@/components/pilot/GlassBackdrop";
 import { Button } from "@/components/ui/button";
@@ -11,11 +11,16 @@ import {
   CreditCard,
   ExternalLink,
   Loader2,
+  MessageSquareHeart,
   ShieldCheck,
   Sparkles,
+  Timer,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { formatTimeLeft, TRIAL_HOURS } from "@/convex/lib/trial";
+import { useNow } from "@/hooks/use-now";
+import { errorMessage } from "@/components/app/useAppData";
 import {
   redirectToCheckout,
   useLocalPrices,
@@ -62,6 +67,11 @@ export default function Billing() {
 
   const data = useQuery(api.businesses.myBusiness);
   const billing = useQuery(api.billing.getSubscription);
+  const usage = useQuery(api.billing.getUsage);
+  const startTrial = useMutation(api.trial.startTrial);
+  const generateStrategy = useAction(api.plan.generateStrategy);
+  const navigate = useNavigate();
+  const [trialBusy, setTrialBusy] = useState(false);
   const createCheckout = useAction(api.stripe.createCheckout);
   const createPortalSession = useAction(api.stripe.createPortalSession);
   const requestCancellation = useAction(api.stripe.requestCancellation);
@@ -138,6 +148,32 @@ export default function Billing() {
   const posts = data?.posts ?? [];
   const sub = billing?.subscription ?? null;
   const cutoff = billing?.cutoff ?? null;
+  const trial = sub?.trial ?? null;
+  const now = useNow(60_000, trial?.endsAt ?? null);
+  const trialExpired = trial !== null && now >= trial.endsAt;
+  const trialActive = trial !== null && !trialExpired;
+  // A trial row isn't a paid plan: every plan card stays selectable.
+  const paidSub = sub && !sub.isTrial ? sub : null;
+
+  const beginTrial = async () => {
+    if (trialBusy || !business) return;
+    setTrialBusy(true);
+    try {
+      await startTrial();
+      toast.success(`Your ${TRIAL_HOURS}-hour free trial has started.`);
+      if (posts.length === 0) {
+        // Write their first plan in the background; the dashboard shows progress.
+        void generateStrategy({ businessId: business._id }).catch((e) =>
+          toast.error(e instanceof Error ? e.message : "Plan generation failed."),
+        );
+      }
+      navigate("/dashboard");
+    } catch (e) {
+      toast.error(errorMessage(e, "Couldn't start your trial."));
+    } finally {
+      setTrialBusy(false);
+    }
+  };
 
 
   const subscribe = async (plan: PlanId) => {
@@ -273,12 +309,66 @@ export default function Billing() {
             </div>
           </div>
 
+          {trialExpired && (
+            <div className="glass-panel flex flex-col gap-4 rounded-3xl p-6 sm:flex-row sm:items-center lg:-ml-[20rem]">
+              <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-ink text-white">
+                <Timer className="size-5" />
+              </div>
+              <div className="flex-1">
+                <h2 className="font-serif text-xl font-semibold tracking-tight text-ink">
+                  Your 3-day free trial has ended
+                </h2>
+                <p className="mt-1 text-sm leading-relaxed text-[#6e6a60]">
+                  Thanks for trying Cloudy. To keep using it, choose Starter,
+                  Growth or Pro below. Your business profile and plan are saved.
+                </p>
+              </div>
+              <Button asChild variant="outline" className="shrink-0 rounded-xl">
+                <Link to="/dashboard/feedback?stage=trial_last">
+                  <MessageSquareHeart className="mr-2 size-4" />
+                  Tell us what to improve
+                </Link>
+              </Button>
+            </div>
+          )}
+
+          {trialActive && trial && (
+            <div className="glass-panel flex flex-col gap-3 rounded-3xl p-6 sm:flex-row sm:items-center lg:-ml-[20rem]">
+              <Timer className="size-5 shrink-0 text-forest-600" />
+              <p className="flex-1 text-sm leading-relaxed text-[#6e6a60]">
+                <span className="font-semibold text-ink">
+                  Free trial: {formatTimeLeft(trial.endsAt, now)} left
+                </span>{" "}
+                (ends {new Date(trial.endsAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}).
+                Choose a plan any time to keep going after it ends.
+              </p>
+            </div>
+          )}
+
+          {!sub && usage?.trialAvailable && (
+            <div className="glass-panel flex flex-col gap-4 rounded-3xl p-6 ring-2 ring-ink sm:flex-row sm:items-center lg:-ml-[20rem]">
+              <div className="flex-1">
+                <h2 className="font-serif text-xl font-semibold tracking-tight text-ink">
+                  Try Cloudy free for 3 days
+                </h2>
+                <p className="mt-1 text-sm leading-relaxed text-[#6e6a60]">
+                  Use every tool for {TRIAL_HOURS} hours with Starter limits. No
+                  card needed. When it ends, pick any plan to keep going.
+                </p>
+              </div>
+              <Button onClick={() => void beginTrial()} disabled={trialBusy} className="shrink-0 rounded-xl">
+                {trialBusy ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Sparkles className="mr-2 size-4" />}
+                Start free trial
+              </Button>
+            </div>
+          )}
+
           {/* Plan cards - 3-column grid on desktop, 1 on mobile */}
           <div id="plans" className="w-full grid grid-cols-1 lg:grid-cols-[1fr_1fr_1fr] gap-8 lg:-ml-[20rem] scroll-mt-24">
             {PLANS.map((p) => {
-              const isCurrentPlan = sub?.plan === p.id;
+              const isCurrentPlan = paidSub?.plan === p.id;
               const planIndex = PLAN_ORDER.indexOf(p.id);
-              const currentPlanIndex = sub?.plan ? PLAN_ORDER.indexOf(sub.plan as PlanId) : -1;
+              const currentPlanIndex = paidSub?.plan ? PLAN_ORDER.indexOf(paidSub.plan as PlanId) : -1;
               const isUpgrade = currentPlanIndex >= 0 && planIndex > currentPlanIndex;
               const isDowngrade = currentPlanIndex >= 0 && planIndex < currentPlanIndex;
 
@@ -349,7 +439,7 @@ export default function Billing() {
             })}
           </div>
 
-          {!sub && (
+          {!paidSub && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center lg:-ml-[20rem]">
               <p className="mb-4 text-sm text-amber-900">
                 Already paid? If your subscription doesn't appear above, click below to sync it from Stripe.
@@ -380,7 +470,7 @@ export default function Billing() {
             </p>
           )}
 
-          {sub && (
+          {sub && paidSub && (
             <>
               {/* Current subscription */}
               <div className="glass-panel rounded-3xl p-6 lg:-ml-[20rem]">

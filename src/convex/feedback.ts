@@ -1,6 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { isTrialStage, TRIAL_FEEDBACK_STAGES } from "./lib/trial";
 
 // Feedback cadence:
 // 1. First check-in: 48 hours after the business is created.
@@ -29,6 +30,34 @@ export const feedbackStatus = query({
       .order("desc")
       .collect();
     const last = submissions[0] ?? null;
+
+    // During the free trial: three check-ins (3 hours, 2 days, last day).
+    const sub = await ctx.db
+      .query("subscriptions")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+    if (sub && !sub.stripeSubscriptionId && typeof sub.trialEndsAt === "number") {
+      const startedAt = sub.currentPeriodStart ?? sub.createdAt;
+      const now = Date.now();
+      const reached = TRIAL_FEEDBACK_STAGES.filter((st) => now >= startedAt + st.afterMs);
+      const current = reached[reached.length - 1] ?? null;
+      const answered = current !== null && submissions.some((s) => s.stage === current.id);
+      const next = TRIAL_FEEDBACK_STAGES.find((st) => now < startedAt + st.afterMs) ?? null;
+      return {
+        due: current !== null && !answered,
+        stage: current?.id ?? null,
+        stageLabel: current?.label ?? null,
+        // When the next check-in opens, so the app can re-check then.
+        nextAt: next ? startedAt + next.afterMs : null,
+        trialEndsAt: sub.trialEndsAt,
+        trialStartedAt: startedAt as number | null,
+        answeredStages: submissions.flatMap((s) => (s.stage ? [s.stage] : [])),
+        lastSubmittedAt: last?.createdAt ?? null,
+        count: submissions.length,
+        createdAt: business.createdAt,
+      };
+    }
+
     let due = false;
     if (last === null) {
       // No feedback submitted yet → first ask after 48 hours.
@@ -39,6 +68,12 @@ export const feedbackStatus = query({
     }
     return {
       due,
+      stage: null,
+      stageLabel: null,
+      nextAt: null,
+      trialEndsAt: null,
+      trialStartedAt: null,
+      answeredStages: [] as string[],
       lastSubmittedAt: last?.createdAt ?? null,
       count: submissions.length,
       createdAt: business.createdAt,
@@ -83,8 +118,9 @@ export const submitFeedback = mutation({
     rating: v.number(),
     whatWorks: v.optional(v.string()),
     improve: v.optional(v.string()),
+    stage: v.optional(v.string()),
   },
-  handler: async (ctx, { rating, whatWorks, improve }) => {
+  handler: async (ctx, { rating, whatWorks, improve, stage }) => {
     const userId = await getAuthUserId(ctx);
     if (userId === null) throw new Error("Not authenticated");
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
@@ -101,6 +137,7 @@ export const submitFeedback = mutation({
       rating,
       whatWorks: whatWorks?.trim() || undefined,
       improve: improve?.trim() || undefined,
+      stage: isTrialStage(stage) ? stage : undefined,
       createdAt: Date.now(),
     });
   },

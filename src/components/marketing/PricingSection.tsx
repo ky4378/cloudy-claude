@@ -7,13 +7,42 @@ import {
   type PlanId,
 } from "@/convex/lib/planLimits";
 import { cn } from "@/lib/utils";
-import { ArrowRight, Check, Minus } from "lucide-react";
+import { TRIAL_HOURS } from "@/convex/lib/trial";
+import { ArrowRight, Check, Minus, Timer } from "lucide-react";
 import { Link } from "react-router";
 
 function CellValue({ value }: { value: string | boolean }) {
   if (value === true) return <Check className="mx-auto size-4 text-forest-600" />;
   if (value === false) return <Minus className="mx-auto size-4 text-hairline" />;
   return <span className="text-sm text-ink">{value}</span>;
+}
+
+/** The 3-day free trial, shown above the paid plans. */
+export function FreeTrialCard({ href = "/signup?trial=1" }: { href?: string }) {
+  return (
+    <div className="card-surface mb-5 flex flex-col gap-5 border-ink p-7 ring-1 ring-ink md:flex-row md:items-center">
+      <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-ink text-white">
+        <Timer className="size-5" />
+      </div>
+      <div className="flex-1">
+        <p className="font-serif text-2xl font-medium text-ink">Free trial: 3 days</p>
+        <p className="mt-1 text-sm text-secondary-text">
+          Sign up with your email and use every Cloudy tool free for {TRIAL_HOURS} hours. No card
+          needed. When it ends, choose Starter, Growth or Pro to keep going.
+        </p>
+      </div>
+      <div className="flex items-baseline gap-1 md:px-4">
+        <span className="font-serif text-5xl font-medium tracking-tight text-ink">$0</span>
+        <span className="text-sm text-secondary-text">/3 days</span>
+      </div>
+      <Button asChild className="w-full rounded-full md:w-auto">
+        <Link to={href}>
+          Start free trial
+          <ArrowRight className="size-4" />
+        </Link>
+      </Button>
+    </div>
+  );
 }
 
 export function PricingCards({

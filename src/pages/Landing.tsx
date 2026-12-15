@@ -3,7 +3,7 @@ import { Faq } from "@/components/marketing/Faq";
 import { Footer } from "@/components/marketing/Footer";
 import { AnchorLink, Nav } from "@/components/marketing/Nav";
 import { HeroMockup, ProductMockup } from "@/components/marketing/PlanMockup";
-import { PricingCards, PricingTable } from "@/components/marketing/PricingSection";
+import { FreeTrialCard, PricingCards, PricingTable } from "@/components/marketing/PricingSection";
 import { Eyebrow, SectionHeading } from "@/components/marketing/SectionHeading";
 import { GlassBackdrop } from "@/components/pilot/GlassBackdrop";
 import { Button } from "@/components/ui/button";
@@ -341,8 +341,9 @@ function Pricing() {
           />
         </FadeUp>
         <FadeUp delay={0.08} className="mt-14">
+          <FreeTrialCard />
           <PricingCards />
-          <p className="mt-6 text-center text-sm text-secondary-text">Cancel anytime.</p>
+          <p className="mt-6 text-center text-sm text-secondary-text">Start with a 3-day free trial. Cancel anytime.</p>
         </FadeUp>
         <FadeUp delay={0.1} className="mt-14">
           <PricingTable />

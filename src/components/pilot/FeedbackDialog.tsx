@@ -31,11 +31,16 @@ export function FeedbackDialog({
   businessName,
   open,
   onOpenChange,
+  stage = null,
+  stageLabel = null,
 }: {
   due: boolean;
   businessName: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Free-trial check-in this answers (trial_3h | trial_2d | trial_last). */
+  stage?: string | null;
+  stageLabel?: string | null;
 }) {
   const submitFeedback = useMutation(api.feedback.submitFeedback);
   const [rating, setRating] = useState<number | null>(null);
@@ -45,20 +50,23 @@ export function FeedbackDialog({
 
   // Auto-open when feedback is due (1 day after signup, then monthly) unless
   // dismissed recently.
+  // Trial check-ins are dismissed per stage, so closing the 3-hour one
+  // doesn't hide the 2-day or last-day one.
+  const dismissKey = stage ? `${DISMISS_KEY}:${stage}` : DISMISS_KEY;
   useEffect(() => {
     if (!due) return;
-    const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) ?? 0);
-    if (Date.now() - dismissedAt < DISMISS_COOLDOWN_MS) return;
+    const dismissedAt = Number(localStorage.getItem(dismissKey) ?? 0);
+    if (stage ? dismissedAt > 0 : Date.now() - dismissedAt < DISMISS_COOLDOWN_MS) return;
     onOpenChange(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [due]);
+  }, [due, dismissKey]);
 
   // Remember any dismissal (X, overlay, ESC, "Not now") so we don't re-open
   // within the same day. After a successful submit this is harmless — the
   // server-side "due" flag flips to false for a full month.
   const handleOpenChange = (next: boolean) => {
     if (!next) {
-      localStorage.setItem(DISMISS_KEY, String(Date.now()));
+      localStorage.setItem(dismissKey, String(Date.now()));
     }
     onOpenChange(next);
   };
@@ -67,8 +75,8 @@ export function FeedbackDialog({
     if (rating === null || submitting) return;
     setSubmitting(true);
     try {
-      await submitFeedback({ rating, whatWorks, improve });
-      localStorage.removeItem(DISMISS_KEY);
+      await submitFeedback({ rating, whatWorks, improve, stage: stage ?? undefined });
+      localStorage.removeItem(dismissKey);
       setRating(null);
       setWhatWorks("");
       setImprove("");
@@ -92,11 +100,16 @@ export function FeedbackDialog({
         </div>
         <DialogHeader className="text-center sm:text-center">
           <DialogTitle className="font-serif text-2xl font-semibold tracking-tight text-ink">
-            How&apos;s it going with {businessName}?
+            {stage === "trial_3h"
+              ? "How are your first few hours with Cloudy?"
+              : stage === "trial_last"
+                ? "Before your trial ends: what can we do better?"
+                : `How's it going with ${businessName}?`}
           </DialogTitle>
           <DialogDescription className="mx-auto max-w-xs text-sm leading-relaxed text-[#6e6a60]">
-            Quick check-in: 48 hours after signup, then two weeks later,
-            then once a month — so we can make Cloudy better for you.
+            {stage
+              ? `${stageLabel ?? "Free trial check-in"}. We ask three times during your free trial so we can make Cloudy better for you.`
+              : "A quick check-in so we can make Cloudy better for you."}
           </DialogDescription>
         </DialogHeader>
 
@@ -137,7 +150,7 @@ export function FeedbackDialog({
           </label>
           <label className="flex flex-col gap-1.5">
             <span className="text-xs font-semibold uppercase tracking-wider text-[#8f8b83]">
-              What should we improve?
+              What can we do better?
             </span>
             <Textarea
               value={improve}

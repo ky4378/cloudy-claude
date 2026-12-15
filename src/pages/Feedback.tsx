@@ -15,6 +15,8 @@ import {
   Star,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
+import { isTrialStage } from "@/convex/lib/trial";
 
 const RATING_EMOJI = ["", "😞", "😕", "🙂", "😊", "🤩"];
 
@@ -29,6 +31,11 @@ export default function Feedback() {
   const data = useQuery(api.businesses.myBusiness);
   const history = useQuery(api.feedback.getMyFeedback);
   const submitFeedback = useMutation(api.feedback.submitFeedback);
+  const status = useQuery(api.feedback.feedbackStatus);
+  const [searchParams] = useSearchParams();
+  // Trial check-in this answers: from the email link, else the one now due.
+  const linkStage = searchParams.get("stage");
+  const stage = isTrialStage(linkStage) ? linkStage : status?.due && status.stage ? status.stage : undefined;
   const [rating, setRating] = useState<number | null>(null);
   const [whatWorks, setWhatWorks] = useState("");
   const [improve, setImprove] = useState("");
@@ -45,7 +52,7 @@ export default function Feedback() {
     if (rating === null || submitting) return;
     setSubmitting(true);
     try {
-      await submitFeedback({ rating, whatWorks, improve });
+      await submitFeedback({ rating, whatWorks, improve, stage });
       setRating(null);
       setWhatWorks("");
       setImprove("");

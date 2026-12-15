@@ -2,6 +2,7 @@ import type { Doc } from "@/convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "@/convex/_generated/api";
 import { useOutletContext } from "react-router";
+import { ConvexError } from "convex/values";
 
 export type Business = Omit<Doc<"businesses">, "igToken">;
 export type Post = Doc<"posts">;
@@ -69,4 +70,9 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 export const errorMessage = (e: unknown, fallback = "Something went wrong.") =>
-  e instanceof Error && e.message ? e.message : fallback;
+  // ConvexError carries a user-facing message in `data` (kept in production).
+  e instanceof ConvexError && typeof e.data === "string"
+    ? e.data
+    : e instanceof Error && e.message
+      ? e.message
+      : fallback;

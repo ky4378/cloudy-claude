@@ -1,4 +1,7 @@
 import { PilotLogo } from "@/components/pilot/BrandMark";
+import { FeedbackDialog } from "@/components/pilot/FeedbackDialog";
+import { currentTrialStage, formatTimeLeft, nextTrialStageAt } from "@/convex/lib/trial";
+import { useNow } from "@/hooks/use-now";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { api } from "@/convex/_generated/api";
@@ -22,6 +25,7 @@ import {
   Settings,
   Sparkles,
   Sun,
+  Timer,
 } from "lucide-react";
 import { useState } from "react";
 import { Link, Navigate, NavLink, Outlet, useNavigate, useLocation } from "react-router";
@@ -224,11 +228,71 @@ function PlanBanner({ data }: { data: AppData }) {
   return null;
 }
 
+/** Countdown shown on every dashboard page while the free trial runs. */
+function TrialBanner({ endsAt, now }: { endsAt: number; now: number }) {
+  const left = endsAt - now;
+  const urgent = left < 24 * 60 * 60 * 1000;
+  return (
+    <div
+      className={cn(
+        "mb-6 flex flex-col gap-3 rounded-2xl border px-5 py-3.5 text-sm sm:flex-row sm:items-center",
+        urgent ? "border-[#e8d9a8] bg-[#f7f0d8] text-[#5c4810]" : "border-hairline bg-white text-ink",
+      )}
+    >
+      <Timer className={cn("size-4 shrink-0", urgent ? "text-[#7a6118]" : "text-forest-600")} />
+      <p className="flex-1">
+        <span className="font-semibold">Free trial: {formatTimeLeft(endsAt, now)} left.</span>{" "}
+        <span className={urgent ? "" : "text-secondary-text"}>
+          After 3 days, pick Starter, Growth or Pro to keep using Cloudy.
+        </span>
+      </p>
+      <Button asChild size="sm" className="rounded-full">
+        <Link to="/dashboard/billing">See plans</Link>
+      </Button>
+    </div>
+  );
+}
+
+/** Opens the feedback check-in when one is due (trial stages or the regular cadence). */
+function FeedbackPrompt({ businessName, now }: { businessName: string; now: number }) {
+  const status = useQuery(api.feedback.feedbackStatus);
+  const [open, setOpen] = useState(false);
+  if (!status) return null;
+  let due = status.due;
+  let stage: string | null = status.stage;
+  let stageLabel: string | null = status.stageLabel;
+  // Trial check-ins open on a timer, so work them out on the client too
+  // (a server query isn't re-run just because time passed).
+  if (status.trialStartedAt !== null && status.trialEndsAt !== null && now < status.trialEndsAt) {
+    const current = currentTrialStage(status.trialStartedAt, now);
+    stage = current?.id ?? null;
+    stageLabel = current?.label ?? null;
+    due = current !== null && !status.answeredStages.includes(current.id);
+  }
+  return (
+    <FeedbackDialog
+      key={stage ?? "regular"}
+      due={due}
+      stage={stage}
+      stageLabel={stageLabel}
+      businessName={businessName}
+      open={open}
+      onOpenChange={setOpen}
+    />
+  );
+}
+
 export default function AppShell() {
   const data = useQuery(api.businesses.myBusiness);
   const usage = useQuery(api.billing.getUsage);
+  const feedbackStatus = useQuery(api.feedback.feedbackStatus);
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
+  const trialEndsAt = usage?.trial?.endsAt ?? null;
+  const nextCheckIn =
+    feedbackStatus?.trialStartedAt != null ? nextTrialStageAt(feedbackStatus.trialStartedAt, Date.now()) : null;
+  // Tick every minute, and exactly when the trial ends or the next check-in opens.
+  const now = useNow(60_000, nextCheckIn ?? trialEndsAt);
 
   if (data === undefined || usage === undefined) {
     return (
@@ -239,7 +303,11 @@ export default function AppShell() {
   }
   if (data === null) return <Navigate to="/onboarding" replace />;
   // Allow plan generation page even without subscription (sync happens during generation)
-  if (usage && !usage.hasSubscription && !pathname.includes("/billing") && !pathname.includes("/plan")) return <Navigate to="/dashboard/billing" replace />;
+  if (usage && !usage.hasSubscription && !pathname.includes("/billing") && !pathname.includes("/plan") && !pathname.includes("/feedback")) return <Navigate to="/dashboard/billing" replace />;
+  // The 72-hour free trial is over: the tools lock until a paid plan is chosen.
+  const trialExpired = trialEndsAt !== null && now >= trialEndsAt;
+  if (trialExpired && !pathname.includes("/billing") && !pathname.includes("/feedback"))
+    return <Navigate to="/dashboard/billing?trial=ended" replace />;
 
   const ctx: AppData = { business: data.business, posts: data.posts, usage };
 
@@ -271,8 +339,10 @@ export default function AppShell() {
 
       <main className="min-w-0 flex-1">
         <div className="mx-auto max-w-6xl px-5 py-8 md:px-8 md:py-10">
+          {trialEndsAt !== null && !trialExpired && <TrialBanner endsAt={trialEndsAt} now={now} />}
           <PlanBanner data={ctx} />
           <Outlet context={ctx} />
+          {!trialExpired && <FeedbackPrompt businessName={data.business.businessName} now={now} />}
         </div>
       </main>
     </div>

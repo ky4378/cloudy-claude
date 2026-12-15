@@ -73,8 +73,43 @@ const currentUsage = (sub: Subscription): Usage => {
   return base;
 };
 
+/** A free-trial row (no Stripe subscription) whose 72 hours are up. */
+export const isTrialExpired = (sub: Subscription | null, now = Date.now()): boolean =>
+  sub !== null &&
+  !sub.stripeSubscriptionId &&
+  typeof sub.trialEndsAt === "number" &&
+  now >= sub.trialEndsAt;
+
 const isLive = (sub: Subscription | null): sub is Subscription =>
-  sub !== null && (sub.status === "active" || sub.status === "trialing" || sub.status === "incomplete");
+  sub !== null &&
+  !isTrialExpired(sub) &&
+  (sub.status === "active" || sub.status === "trialing" || sub.status === "incomplete");
+
+/** Whether this user may still start the free trial (one per email). */
+const trialAvailableFor = async (ctx: QueryCtx | MutationCtx, userId: Id<"users">): Promise<boolean> => {
+  const user = await ctx.db.get(userId);
+  const email = user?.email?.trim().toLowerCase();
+  if (!email) return false;
+  const byUser = await ctx.db
+    .query("trials")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .first();
+  if (byUser) return false;
+  const byEmail = await ctx.db
+    .query("trials")
+    .withIndex("by_email", (q) => q.eq("email", email))
+    .first();
+  return byEmail === null;
+};
+
+const trialInfo = (sub: Subscription) =>
+  !sub.stripeSubscriptionId && typeof sub.trialEndsAt === "number"
+    ? {
+        startedAt: sub.currentPeriodStart ?? sub.createdAt,
+        endsAt: sub.trialEndsAt,
+        expired: isTrialExpired(sub),
+      }
+    : null;
 
 const subscriptionFor = (ctx: QueryCtx | MutationCtx, userId: Id<"users">) =>
   ctx.db
@@ -109,6 +144,7 @@ export const getSubscription = query({
         planName: PLAN_META[toPlanId(sub.plan)].name,
         status: sub.status,
         isTrial: !sub.stripeSubscriptionId,
+        trial: trialInfo(sub),
         cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
         currentPeriodStart: sub.currentPeriodStart ?? null,
         currentPeriodEnd: sub.currentPeriodEnd ?? null,
@@ -132,8 +168,10 @@ export const getUsage = query({
     const sub = await subscriptionFor(ctx, userId);
     if (!sub) {
       return {
-        hasSubscription: false as const,
+        hasSubscription: false,
         freeTrialAvailable: freeTrialEnabled(),
+        trialAvailable: await trialAvailableFor(ctx, userId),
+        trial: null,
         plan: "starter" as PlanId,
         planName: "Starter",
         status: "none",
@@ -154,9 +192,14 @@ export const getUsage = query({
     const plan = toPlanId(sub.plan);
     const limits = getLimitsFor(plan);
     const usage = currentUsage(sub);
+    const trial = trialInfo(sub);
     return {
-      hasSubscription: true as const,
+      // An ended free trial counts as no subscription: the app sends the
+      // user to pick a paid plan.
+      hasSubscription: !trial?.expired,
       freeTrialAvailable: freeTrialEnabled(),
+      trialAvailable: false,
+      trial,
       plan,
       planName: PLAN_META[plan].name,
       status: sub.status,
@@ -309,6 +352,13 @@ export const canUseFeature = internalQuery({
         ok: false as const,
         code: "no_subscription" as const,
         reason: "Choose a plan to start generating with Cloudy AI.",
+      };
+    }
+    if (isTrialExpired(sub)) {
+      return {
+        ok: false as const,
+        code: "trial_expired" as const,
+        reason: "Your 3-day free trial has ended. Choose a plan to keep using Cloudy AI.",
       };
     }
     if (!isLive(sub)) {
