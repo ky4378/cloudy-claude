@@ -124,7 +124,7 @@ function Hero({ authed }: { authed: boolean }) {
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button asChild size="lg" className="h-12 rounded-full px-7 text-base">
               <Link to={authed ? "/dashboard" : "/signup"}>
-                {authed ? "Go to dashboard" : "Start my plan"}
+                {authed ? "Go to dashboard" : "Start free trial"}
                 <ArrowRight className="size-4" />
               </Link>
             </Button>
@@ -132,7 +132,7 @@ function Hero({ authed }: { authed: boolean }) {
               <AnchorLink id="product">See what Cloudy creates</AnchorLink>
             </Button>
           </div>
-          <p className="mt-4 text-xs text-secondary-text">1-minute setup · Cancel anytime</p>
+          <p className="mt-4 text-xs text-secondary-text">3 days free · No card needed · 1-minute setup</p>
         </FadeUp>
         <FadeUp delay={0.15} className="mt-16 md:mt-20">
           <HeroMockup />
@@ -379,7 +379,7 @@ function FinalCta({ authed }: { authed: boolean }) {
             Stop wondering what to post.
           </h2>
           <p className="relative mx-auto mt-5 max-w-xl text-base text-white/70 md:text-lg">
-            Let Cloudy plan your next 30 days of marketing.
+            Let Cloudy plan your next 30 days of marketing. Try every tool free for 3 days.
           </p>
           <Button
             asChild
@@ -387,7 +387,7 @@ function FinalCta({ authed }: { authed: boolean }) {
             className="relative mt-9 h-12 rounded-full bg-paper px-7 text-base text-ink hover:bg-white"
           >
             <Link to={authed ? "/dashboard" : "/signup"}>
-              {authed ? "Go to dashboard" : "Start my plan"}
+              {authed ? "Go to dashboard" : "Start free trial"}
               <ArrowRight className="size-4" />
             </Link>
           </Button>

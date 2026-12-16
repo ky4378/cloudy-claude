@@ -239,7 +239,7 @@ export function ArticleLayout({
             to="/signup"
             className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-forest-900 transition-transform hover:scale-[1.02]"
           >
-            Try Cloudy for free
+            Start your 3-day free trial
             <ArrowRight className="size-4" />
           </Link>
         </section>

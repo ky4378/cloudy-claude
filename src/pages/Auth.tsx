@@ -581,7 +581,7 @@ function Auth({ redirectAfterAuth, initialMode }: AuthProps = {}) {
                         : "text-secondary-text hover:text-ink"
                     }`}
                   >
-                    Create account
+                    Free trial
                   </button>
                   <button
                     type="button"
@@ -597,12 +597,12 @@ function Auth({ redirectAfterAuth, initialMode }: AuthProps = {}) {
                 </div>
 
                 <h1 className="mt-5 font-serif text-3xl font-semibold tracking-tight text-ink">
-                  {mode === "login" ? "Welcome back" : "Create your Cloudy account"}
+                  {mode === "login" ? "Welcome back" : "Start your 3-day free trial"}
                 </h1>
                 <p className="mt-1.5 text-sm text-secondary-text">
                   {mode === "login"
                     ? "Your business and 30-day plan are saved to your account — pick up where you left off."
-                    : "Create your account — your business and 30-day plan are saved to your account."}
+                    : "Use every Cloudy tool free for 72 hours. No card needed. After that, pick a plan only if you want to keep going."}
                 </p>
               </div>
 
@@ -771,7 +771,7 @@ function Auth({ redirectAfterAuth, initialMode }: AuthProps = {}) {
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <>
-                        Create account
+                        Start free trial
                         <ArrowRight className="ml-2 h-4 w-4" />
                       </>
                     )}
@@ -884,7 +884,7 @@ function Auth({ redirectAfterAuth, initialMode }: AuthProps = {}) {
                       to={toSignup}
                       className="font-semibold text-forest-700 hover:underline"
                     >
-                      Create an account
+                      Start a 3-day free trial
                     </Link>
                   </p>
                 </form>

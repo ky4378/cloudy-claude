@@ -62,7 +62,7 @@ export default function About() {
           <FadeUp delay={0.1} className="mt-16">
             <Button asChild size="lg" className="h-12 rounded-full px-7">
               <Link to="/signup">
-                Start my plan
+                Start free trial
                 <ArrowRight className="size-4" />
               </Link>
             </Button>

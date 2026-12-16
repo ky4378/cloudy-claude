@@ -85,7 +85,7 @@ export function Nav() {
               </Button>
               <Button asChild className="rounded-full px-5">
                 <Link to="/signup">
-                  Create an account
+                  Start free trial
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>
@@ -132,7 +132,7 @@ export function Nav() {
                 </Button>
                 <Button asChild className="rounded-xl">
                   <Link to="/signup" onClick={() => setOpen(false)}>
-                    Create an account
+                    Start free trial
                   </Link>
                 </Button>
               </>

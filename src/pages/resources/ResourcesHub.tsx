@@ -90,7 +90,7 @@ export default function ResourcesHub() {
               Resources
             </Link>
             <Link to="/signup" className="transition-colors hover:text-ink">
-              Sign up
+              Free trial
             </Link>
           </div>
         </nav>
@@ -157,7 +157,7 @@ export default function ResourcesHub() {
               to="/signup"
               className="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-forest-900 transition-transform hover:scale-[1.02]"
             >
-              Get started
+              Start free trial
               <ArrowRight className="size-4" />
             </Link>
           </div>
