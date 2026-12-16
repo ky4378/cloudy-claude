@@ -41,6 +41,7 @@ export const featureValidator = v.union(
   v.literal("trendAnalysis"),
   v.literal("recommendations"),
   v.literal("coachMessages"),
+  v.literal("cameraCoach"),
 );
 
 type Subscription = Doc<"subscriptions">;
@@ -59,6 +60,7 @@ const emptyUsage = (periodStart: number): Usage => ({
   trendAnalysis: 0,
   recommendations: 0,
   coachMessages: 0,
+  cameraCoach: 0,
 });
 
 /** Current-period usage, auto-reset when the billing period rolled over. */
@@ -425,7 +427,7 @@ export const incrementUsage = internalMutation({
       usage: {
         ...usage,
         credits: usage.credits + CREDIT_COSTS[key] * n,
-        [key]: usage[key] + (key === "regenerations" ? n : 1),
+        [key]: (usage[key] ?? 0) + (key === "regenerations" ? n : 1),
       },
       updatedAt: Date.now(),
     });

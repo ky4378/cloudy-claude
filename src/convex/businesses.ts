@@ -93,6 +93,26 @@ export const updatePostStatus = mutation({
   },
 });
 
+/** Tick / untick a "Point & Shoot" clip as filmed. */
+export const toggleClipFilmed = mutation({
+  args: { postId: v.id("posts"), clip: v.number(), filmed: v.boolean() },
+  handler: async (ctx, { postId, clip, filmed }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) throw new Error("Not authenticated");
+    const post = await ctx.db.get(postId);
+    if (!post) throw new Error("Post not found");
+    const business = await ctx.db.get(post.businessId);
+    if (!business || business.userId !== userId) throw new Error("Business not found");
+    if (!post.shotList) return;
+    const set = new Set(post.shotList.filmed);
+    if (filmed) set.add(clip);
+    else set.delete(clip);
+    await ctx.db.patch(postId, {
+      shotList: { ...post.shotList, filmed: [...set].sort((a, b) => a - b) },
+    });
+  },
+});
+
 // ---------------------------------------------------------------------------
 // Internal helpers — used by the plan actions in src/convex/plan.ts
 // ---------------------------------------------------------------------------
@@ -267,6 +287,7 @@ export const patchPost = internalMutation({
       hook: p.hook,
       photoInstructions: p.photoInstructions,
       videoScript: p.videoScript,
+      shotList: undefined, // the idea changed — the old shot list no longer fits
       captionShort: p.captionShort,
       captionLong: p.captionLong,
       cta: p.cta,

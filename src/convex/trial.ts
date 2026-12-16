@@ -73,6 +73,7 @@ export const startTrial = mutation({
         trendAnalysis: 0,
         recommendations: 0,
         coachMessages: 0,
+        cameraCoach: 0,
       },
       updatedAt: now,
     };

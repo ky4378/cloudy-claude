@@ -34,6 +34,13 @@ import {
   STRATEGIST_SYSTEM,
 } from "./ai";
 import { normalizeHashtagGroups, normalizeVideoScript } from "./planGen";
+import {
+  fallbackShotList,
+  FRAMINGS,
+  normalizeShotList,
+  SHOT_TEMPLATE_PROMPT,
+  type ShotList,
+} from "./shotList";
 
 export type MarketingStrategy = Infer<typeof strategyValidator>;
 export type TrendReport = Infer<typeof trendReportValidator>;
@@ -538,6 +545,51 @@ Return JSON:
   );
   const script = normalizeVideoScript(raw?.videoScript, idea);
   return script ?? fallback;
+}
+
+// ---------------------------------------------------------------------------
+// 5b. "Point & Shoot" shot list
+// ---------------------------------------------------------------------------
+
+export async function generateShotListAI(
+  p: BusinessProfile,
+  post: Pick<DayPlan, "title" | "subject" | "goal" | "hook" | "cta" | "videoScript" | "photoInstructions">,
+): Promise<ShotList> {
+  const fallback = fallbackShotList(p, post);
+  if (!AI_CONFIGURED) return fallback;
+  const vs = post.videoScript;
+  const raw = await chatJson<{ shotList?: unknown }>(
+    `${STRATEGIST_SYSTEM}\n\n${voiceBlock(p)}`,
+    `Turn this Reel idea into a "Point & Shoot" shot list: an idiot-proof filming checklist a busy small-business owner (not a videographer) can follow in under 5 minutes with their phone propped against a coffee mug, then stitch together in the Instagram or TikTok editor.
+
+BUSINESS CONTEXT:
+${businessContext(p)}
+
+REEL IDEA: ${post.title} — ${post.subject}
+GOAL: ${post.goal}
+${post.hook ? `HOOK: ${post.hook}` : ""}
+CTA: ${post.cta}
+${post.photoInstructions ? `FILMING BRIEF: ${post.photoInstructions}` : ""}
+${vs ? `EXISTING SCRIPT — scenes: ${vs.scenes.join(" | ")}; text overlays: ${vs.textOverlays.join(" | ")}; music: ${vs.music}` : ""}
+
+Pick the ONE shot template below that best fits the idea, then fill it in with this business's real products, space and offer:
+${SHOT_TEMPLATE_PROMPT}
+
+Rules:
+- 3 or 4 clips, each 2–4 seconds, totalling 9–15 seconds. Timestamps run back to back from 0:00 ("0:00"–"0:03", "0:03"–"0:06", …).
+- "framing" is exactly one of: ${FRAMINGS.join(", ")}.
+- "camera" is plain English, no film jargon: where the phone goes, how far away, how high, which way it points, what to rest it on. E.g. "Hold phone flat, directly above the counter, about 1 foot up." Never say "dolly", "rack focus", "B-roll", "establishing shot".
+- "action" is the exact movement in front of the lens, naming their actual product. One or two short sentences.
+- "onScreenText" is the exact words to paste on that clip (clip 1 must have the hook; the last clip must have the call to action; middle clips may be ""). Under 12 words each, emoji allowed if it fits the brand voice. Use real specifics (neighbourhood, times, prices) where the context gives them; otherwise leave a short [placeholder] the owner fills in.
+- "textPlacement" is "top" or "center" — never the bottom, where Instagram's buttons cover it.
+- "audio" names a vibe (not a specific copyrighted song) and the exact cut cue, e.g. "Any upbeat lo-fi track — cut to Clip 2 right when the beat drops."
+- "filmingTime" is a realistic total like "3 minutes".
+
+Return JSON:
+{ "shotList": { "template": "The POV Reveal", "goal": "Fill empty Tuesday slots", "filmingTime": "3 minutes", "clips": [ { "label": "The Hook", "start": "0:00", "end": "0:03", "framing": "closeup", "camera": "…", "action": "…", "onScreenText": "…", "textPlacement": "top" } ], "audio": "…" } }`,
+    { maxTokens: 1200, temperature: 0.7 },
+  );
+  return normalizeShotList(raw?.shotList, post) ?? fallback;
 }
 
 // ---------------------------------------------------------------------------

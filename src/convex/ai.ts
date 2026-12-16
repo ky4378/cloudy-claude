@@ -10,6 +10,7 @@
  *   4. generateHashtags           — fresh hashtag set for a post (applied)
  *   5. generateReelIdeas          — filmable Reel concepts
  *   6. generateReelScript         — full script for a post or an idea
+ *   6b. generateShotList          — "Point & Shoot" clip-by-clip filming checklist
  *   7. analyzeTrends              — industry / local trend report
  *   8. generateRecommendations    — prioritized next steps
  *
@@ -32,6 +33,7 @@ import {
   generateRecommendationsAI,
   generateReelIdeasAI,
   generateReelScriptAI,
+  generateShotListAI,
   generateStrategyAI,
   generateTrendsAI,
   type PlanProgress,
@@ -258,6 +260,26 @@ export const generateReelScript = action({
     });
     await charge(ctx, userId, businessId, "reelScripts");
     return { videoScript };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// 6b. "Point & Shoot" shot list — clip-by-clip filming checklist for a Reel
+// ---------------------------------------------------------------------------
+
+export const generateShotList = action({
+  args: { postId: v.id("posts") },
+  handler: async (ctx, { postId }) => {
+    const { userId, business, post } = await requirePost(ctx, postId);
+    // Metered as a Reel script: same cost, same monthly counter.
+    await guard(ctx, userId, "reelScripts");
+    const shotList = await generateShotListAI(toProfile(business), postToPlan(post));
+    await ctx.runMutation(internal.businesses.patchPostFields, {
+      postId,
+      patch: { shotList },
+    });
+    await charge(ctx, userId, business._id, "reelScripts");
+    return { shotList };
   },
 });
 

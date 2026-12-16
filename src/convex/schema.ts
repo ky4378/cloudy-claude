@@ -285,6 +285,7 @@ const schema = defineSchema(
           trendAnalysis: v.number(),
           recommendations: v.number(),
           coachMessages: v.number(),
+          cameraCoach: v.optional(v.number()), // added Dec 2026; older rows lack it
         }),
       ),
       createdAt: v.number(),
@@ -317,6 +318,16 @@ const schema = defineSchema(
       fetchedAt: v.number(), // timestamp of when trends were fetched
       expiresAt: v.number(), // cache expiry timestamp (24h from fetchedAt)
     }).index("by_type_expiry", ["businessType", "expiresAt"]),
+
+    // Point & Shoot guided-camera sessions. One credit opens a session for a
+    // post; live framing tips are then free until it expires or hits its cap.
+    cameraSessions: defineTable({
+      userId: v.id("users"),
+      postId: v.id("posts"),
+      calls: v.number(), // AI frame checks used
+      expiresAt: v.number(),
+      createdAt: v.number(),
+    }).index("by_user_post", ["userId", "postId"]),
 
     // Launch waitlist — public queries only ever expose the count.
     waitlist: defineTable({

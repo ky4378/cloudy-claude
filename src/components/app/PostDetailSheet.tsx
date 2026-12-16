@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { ShotListCard } from "./ShotListCard";
 import { StatusBadge } from "./StatusBadge";
 import { allHashtags, copyText, errorMessage, longDate, type Post } from "./useAppData";
 
@@ -178,6 +179,7 @@ export function PostDetailSheet({
             <Section icon={Lightbulb} title="Hook">
               <p className="font-serif text-lg leading-snug">“{post.hook ?? post.videoScript?.hook ?? post.title}”</p>
             </Section>
+            {isVideo && <ShotListCard post={post} disabled={busy !== null} />}
             <Section icon={Camera} title={isVideo ? "What to film" : "What to shoot"}>
               {post.photoInstructions}
             </Section>
