@@ -10,6 +10,7 @@ import { PilotLogo } from "@/components/pilot/BrandMark";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { toast } from "sonner";
+import { FreeAccessPanel } from "@/components/admin/FreeAccessPanel";
 import {
   BarChart3,
   Inbox,
@@ -260,6 +261,8 @@ export default function Admin() {
             </section>
           ) : (
             <>
+              <FreeAccessPanel />
+
               {/* Summary */}
               <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="glass-panel rounded-3xl p-5">

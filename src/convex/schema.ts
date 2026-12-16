@@ -289,6 +289,11 @@ const schema = defineSchema(
       // Free-trial rows only: when the 72-hour trial ends. Ignored once the
       // row has a Stripe subscription.
       trialEndsAt: v.optional(v.number()),
+      // Free access granted by an admin (founding users). Like a trial row it
+      // has no Stripe ids and ends at trialEndsAt, but it has no trial
+      // check-ins and the app labels it differently.
+      comp: v.optional(v.boolean()),
+      compNote: v.optional(v.string()),
       // Per-period usage — reset automatically when the billing period rolls
       // over. `credits` is the AI-credit meter shown in the app; the other
       // counters back the per-feature limits in lib/planLimits.ts.

@@ -36,7 +36,8 @@ export const feedbackStatus = query({
       .query("subscriptions")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .first();
-    if (sub && !sub.stripeSubscriptionId && typeof sub.trialEndsAt === "number") {
+    // Free access (sub.comp) uses the regular cadence instead.
+    if (sub && !sub.stripeSubscriptionId && !sub.comp && typeof sub.trialEndsAt === "number") {
       const startedAt = sub.currentPeriodStart ?? sub.createdAt;
       const now = Date.now();
       const reached = TRIAL_FEEDBACK_STAGES.filter((st) => now >= startedAt + st.afterMs);

@@ -32,6 +32,9 @@ export const startTrial = mutation({
     if (existingSub?.stripeSubscriptionId) {
       throw new ConvexError("You already have a paid plan.");
     }
+    if (existingSub?.comp && (existingSub.trialEndsAt ?? 0) > Date.now()) {
+      throw new ConvexError("You already have free access to Cloudy.");
+    }
     const usedByUser = await ctx.db
       .query("trials")
       .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -111,6 +114,12 @@ export const feedbackEmailContext = internalQuery({
       .first();
     if (!trial) return null;
     if ((trial.emailsSent ?? []).includes(stage)) return null;
+    // Moved onto free access by an admin: the trial emails no longer apply.
+    const sub = await ctx.db
+      .query("subscriptions")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .first();
+    if (sub?.comp) return null;
     const user = await ctx.db.get(userId);
     const business = await ctx.db
       .query("businesses")

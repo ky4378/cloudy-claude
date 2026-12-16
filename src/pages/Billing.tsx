@@ -316,7 +316,7 @@ export default function Billing() {
               </div>
               <div className="flex-1">
                 <h2 className="font-serif text-xl font-semibold tracking-tight text-ink">
-                  Your 3-day free trial has ended
+                  {trial?.comp ? "Your free access has ended" : "Your 3-day free trial has ended"}
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-[#6e6a60]">
                   Thanks for trying Cloudy. To keep using it, choose Starter,
@@ -337,7 +337,7 @@ export default function Billing() {
               <Timer className="size-5 shrink-0 text-forest-600" />
               <p className="flex-1 text-sm leading-relaxed text-[#6e6a60]">
                 <span className="font-semibold text-ink">
-                  Free trial: {formatTimeLeft(trial.endsAt, now)} left
+                  {trial.comp ? "Founding user access" : "Free trial"}: {formatTimeLeft(trial.endsAt, now)} left
                 </span>{" "}
                 (ends {new Date(trial.endsAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}).
                 Choose a plan any time to keep going after it ends.

@@ -14,7 +14,8 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { action } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import { v } from "convex/values";
-import type { FeedbackReportData } from "./adminInternal";
+import type { CompResult, CompUser, FeedbackReportData } from "./adminInternal";
+import type { ActionCtx } from "./_generated/server";
 
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? "")
   .split(",")
@@ -93,5 +94,54 @@ export const getFeedbackReport = action({
       internal.adminInternal.getFeedbackReportData,
     );
     return { authorized: true, ...report };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Free access for founding users
+// ---------------------------------------------------------------------------
+
+/** The reason the caller isn't an admin, or null when they are. */
+const adminDenied = async (ctx: ActionCtx): Promise<string | null> => {
+  if (ADMIN_EMAILS.length === 0) return "ADMIN_EMAILS isn't configured.";
+  const userId = await getAuthUserId(ctx);
+  if (userId === null) return "Please sign in.";
+  const user = await ctx.runQuery(api.users.currentUser);
+  const callerEmail = (user?.email ?? "").trim().toLowerCase();
+  if (!callerEmail || !ADMIN_EMAILS.includes(callerEmail)) return "Admins only.";
+  return null;
+};
+
+/** Give a user free access to a plan for a number of days. Admin-only. */
+export const grantFreeAccess = action({
+  args: {
+    email: v.string(),
+    plan: v.union(v.literal("starter"), v.literal("growth"), v.literal("pro")),
+    days: v.number(),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<CompResult> => {
+    const denied = await adminDenied(ctx);
+    if (denied) return { ok: false, reason: denied };
+    return await ctx.runMutation(internal.adminInternal.grantComp, args);
+  },
+});
+
+/** End a user's free access now. Admin-only. */
+export const revokeFreeAccess = action({
+  args: { email: v.string() },
+  handler: async (ctx, { email }): Promise<{ ok: boolean; reason?: string }> => {
+    const denied = await adminDenied(ctx);
+    if (denied) return { ok: false, reason: denied };
+    return await ctx.runMutation(internal.adminInternal.revokeComp, { email });
+  },
+});
+
+/** Everyone given free access. Admin-only; empty for anyone else. */
+export const listFreeAccess = action({
+  args: {},
+  handler: async (ctx): Promise<CompUser[]> => {
+    if (await adminDenied(ctx)) return [];
+    return await ctx.runQuery(internal.adminInternal.listComps);
   },
 });

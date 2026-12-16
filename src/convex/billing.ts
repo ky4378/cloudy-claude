@@ -110,6 +110,8 @@ const trialInfo = (sub: Subscription) =>
         startedAt: sub.currentPeriodStart ?? sub.createdAt,
         endsAt: sub.trialEndsAt,
         expired: isTrialExpired(sub),
+        // Free access given by an admin, not the 72-hour trial.
+        comp: sub.comp === true,
       }
     : null;
 

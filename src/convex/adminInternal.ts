@@ -1,4 +1,4 @@
-import { internalMutation, internalQuery } from "./_generated/server";
+import { internalMutation, internalQuery, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 
@@ -183,5 +183,167 @@ export const getFeedbackReportData = internalQuery({
       submissions,
       summary: { count, averageRating, distribution, positivePct },
     };
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Free access for founding users
+// ---------------------------------------------------------------------------
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const freshUsage = (periodStart: number) => ({
+  periodStart,
+  credits: 0,
+  plans: 0,
+  strategy: 0,
+  regenerations: 0,
+  captions: 0,
+  hashtags: 0,
+  reelIdeas: 0,
+  reelScripts: 0,
+  trendAnalysis: 0,
+  recommendations: 0,
+  coachMessages: 0,
+  cameraCoach: 0,
+});
+
+const findUserByEmail = async (ctx: MutationCtx | QueryCtx, email: string) => {
+  const target = email.trim();
+  const exact = await ctx.db
+    .query("users")
+    .withIndex("email", (q) => q.eq("email", target))
+    .first();
+  if (exact) return exact;
+  return ctx.db
+    .query("users")
+    .withIndex("email", (q) => q.eq("email", target.toLowerCase()))
+    .first();
+};
+
+export type CompResult =
+  | { ok: true; email: string; plan: string; endsAt: number }
+  | { ok: false; reason: string };
+
+/**
+ * Give a user free access to a plan for `days` days, with no Stripe
+ * subscription. Usage resets so they start with the plan's full credits.
+ * When it ends, the app locks the tools and asks them to choose a paid plan,
+ * the same way it does when a free trial ends.
+ */
+export const grantComp = internalMutation({
+  args: {
+    email: v.string(),
+    plan: v.union(v.literal("starter"), v.literal("growth"), v.literal("pro")),
+    days: v.number(),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, { email, plan, days, note }): Promise<CompResult> => {
+    if (!Number.isFinite(days) || days < 1 || days > 365) {
+      return { ok: false, reason: "Days must be between 1 and 365." };
+    }
+    const user = await findUserByEmail(ctx, email);
+    if (!user) {
+      return {
+        ok: false,
+        reason: "No Cloudy account uses that email. Ask them to sign up first, then try again.",
+      };
+    }
+    const sub = await ctx.db
+      .query("subscriptions")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .first();
+    if (sub?.stripeSubscriptionId && sub.status !== "canceled") {
+      return { ok: false, reason: "This account already has a paid plan, so it doesn't need free access." };
+    }
+    const business = await ctx.db
+      .query("businesses")
+      .withIndex("by_userId", (q) => q.eq("userId", user._id))
+      .first();
+
+    const now = Date.now();
+    const endsAt = now + Math.round(days) * DAY_MS;
+    const row = {
+      plan,
+      status: "trialing",
+      cancelAtPeriodEnd: false,
+      currentPeriodStart: now,
+      currentPeriodEnd: endsAt,
+      trialEndsAt: endsAt,
+      comp: true,
+      compNote: note?.trim() || undefined,
+      // A canceled Stripe row is turned back into a non-Stripe row.
+      stripeSubscriptionId: undefined,
+      usage: freshUsage(now),
+      updatedAt: now,
+    };
+    if (sub) {
+      await ctx.db.patch(sub._id, row);
+    } else {
+      await ctx.db.insert("subscriptions", {
+        userId: user._id,
+        businessId: business?._id,
+        ...row,
+        createdAt: now,
+      });
+    }
+    return { ok: true, email: user.email ?? email, plan, endsAt };
+  },
+});
+
+/** End a user's free access now. Their tools lock until they choose a plan. */
+export const revokeComp = internalMutation({
+  args: { email: v.string() },
+  handler: async (ctx, { email }): Promise<{ ok: boolean; reason?: string }> => {
+    const user = await findUserByEmail(ctx, email);
+    if (!user) return { ok: false, reason: "No Cloudy account uses that email." };
+    const sub = await ctx.db
+      .query("subscriptions")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .first();
+    if (!sub?.comp || sub.stripeSubscriptionId) {
+      return { ok: false, reason: "That account doesn't have free access." };
+    }
+    const now = Date.now();
+    await ctx.db.patch(sub._id, { trialEndsAt: now, currentPeriodEnd: now, updatedAt: now });
+    return { ok: true };
+  },
+});
+
+export type CompUser = {
+  email: string | null;
+  businessName: string | null;
+  plan: string;
+  startedAt: number | null;
+  endsAt: number | null;
+  active: boolean;
+  note: string | null;
+};
+
+/** Everyone who has been given free access, newest first. */
+export const listComps = internalQuery({
+  args: {},
+  handler: async (ctx): Promise<CompUser[]> => {
+    const subs = await ctx.db.query("subscriptions").collect();
+    const comps = subs.filter((s) => s.comp && !s.stripeSubscriptionId);
+    const now = Date.now();
+    const out: CompUser[] = [];
+    for (const s of comps) {
+      const user = await ctx.db.get(s.userId);
+      const business = await ctx.db
+        .query("businesses")
+        .withIndex("by_userId", (q) => q.eq("userId", s.userId))
+        .first();
+      out.push({
+        email: user?.email ?? null,
+        businessName: business?.businessName ?? null,
+        plan: s.plan,
+        startedAt: s.currentPeriodStart ?? null,
+        endsAt: s.trialEndsAt ?? null,
+        active: typeof s.trialEndsAt === "number" && now < s.trialEndsAt,
+        note: s.compNote ?? null,
+      });
+    }
+    return out.sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0));
   },
 });

@@ -229,7 +229,7 @@ function PlanBanner({ data }: { data: AppData }) {
 }
 
 /** Countdown shown on every dashboard page while the free trial runs. */
-function TrialBanner({ endsAt, now }: { endsAt: number; now: number }) {
+function TrialBanner({ endsAt, now, comp }: { endsAt: number; now: number; comp: boolean }) {
   const left = endsAt - now;
   const urgent = left < 24 * 60 * 60 * 1000;
   return (
@@ -241,9 +241,13 @@ function TrialBanner({ endsAt, now }: { endsAt: number; now: number }) {
     >
       <Timer className={cn("size-4 shrink-0", urgent ? "text-[#7a6118]" : "text-forest-600")} />
       <p className="flex-1">
-        <span className="font-semibold">Free trial: {formatTimeLeft(endsAt, now)} left.</span>{" "}
+        <span className="font-semibold">
+          {comp ? "Founding user access" : "Free trial"}: {formatTimeLeft(endsAt, now)} left.
+        </span>{" "}
         <span className={urgent ? "" : "text-secondary-text"}>
-          After 3 days, pick Starter, Growth or Pro to keep using Cloudy.
+          {comp
+            ? "When it ends, pick Starter, Growth or Pro to keep using Cloudy."
+            : "After 3 days, pick Starter, Growth or Pro to keep using Cloudy."}
         </span>
       </p>
       <Button asChild size="sm" className="rounded-full">
@@ -339,7 +343,7 @@ export default function AppShell() {
 
       <main className="min-w-0 flex-1">
         <div className="mx-auto max-w-6xl px-5 py-8 md:px-8 md:py-10">
-          {trialEndsAt !== null && !trialExpired && <TrialBanner endsAt={trialEndsAt} now={now} />}
+          {trialEndsAt !== null && !trialExpired && <TrialBanner endsAt={trialEndsAt} now={now} comp={usage?.trial?.comp === true} />}
           <PlanBanner data={ctx} />
           <Outlet context={ctx} />
           {!trialExpired && <FeedbackPrompt businessName={data.business.businessName} now={now} />}
