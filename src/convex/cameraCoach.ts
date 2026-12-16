@@ -1,8 +1,9 @@
 /**
  * Cloudy — Point & Shoot camera coach.
  *
- * The owner points their phone at the scene; every ~1.5s the app sends a
- * small, low-detail frame here and gets back one short nudge ("Move a little
+ * The owner points their phone at the shot for a Photo Post or Carousel
+ * slide; every ~1.5s the app sends a small, low-detail frame here and gets
+ * back one short nudge ("Move a little
  * left", "Get closer", "Perfect — take it"). Phone tilt / level checks run
  * on the device itself, so this only judges composition.
  */
@@ -15,7 +16,7 @@ import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { AI_CONFIGURED, chat, parseJson } from "./lib/ai";
-import { FRAMING_META, toFraming } from "./lib/shotList";
+import { FRAMING_META, toFraming } from "./lib/photoPlan";
 
 export const MOVES = [
   "left",
@@ -63,16 +64,16 @@ export const startSession = action({
   },
 });
 
-/** Judge one camera frame against the clip's brief. */
+/** Judge one camera frame against the shot's brief. */
 export const checkFrame = action({
   args: {
     sessionId: v.id("cameraSessions"),
-    clip: v.number(),
-    /** Base64 JPEG (no data: prefix) of what the owner sees on screen, ~288×512. */
+    shot: v.number(),
+    /** Base64 JPEG (no data: prefix) of what the owner sees on screen, ~320×400. */
     image: v.string(),
     camera: v.union(v.literal("rear"), v.literal("front")),
   },
-  handler: async (ctx, { sessionId, clip, image, camera }): Promise<FrameResult> => {
+  handler: async (ctx, { sessionId, shot, image, camera }): Promise<FrameResult> => {
     const userId = await getAuthUserId(ctx);
     if (userId === null) throw new Error("Not authenticated");
     if (image.length > 400_000) throw new Error("Frame too large");
@@ -82,31 +83,32 @@ export const checkFrame = action({
     if (!AI_CONFIGURED) return { status: "off" as const };
 
     const post: Doc<"posts"> | null = await ctx.runQuery(internal.businesses.getPostById, { id: used.postId });
-    const c = post?.shotList?.clips[clip];
+    const c = post?.photoPlan?.shots[shot];
     if (!post || !c) return { status: "off" as const };
+    const total = post.photoPlan?.shots.length ?? 1;
     const framing = toFraming(c.framing);
 
     const content = await chat(
       [
         {
           role: "system",
-          content: `You are a friendly camera coach standing next to a small-business owner who is filming a short clip for an Instagram Reel on their phone. You see exactly what is on their screen right now (portrait 9:16). Give ONE short, physical instruction that gets the shot closer to the brief. Be encouraging and plain-spoken — no film jargon.
+          content: `You are a friendly camera coach standing next to a small-business owner who is taking a photo for an Instagram feed post on their phone. You see exactly what is on their screen right now — the 4:5 portrait frame that will be saved. Give ONE short, physical instruction that gets the shot closer to the brief. Be encouraging and plain-spoken — no film jargon.
 
 Directions are from the owner's point of view, as physical phone movements: "left" = move/pan the phone to their left so the subject shifts right on screen; "right" = the opposite; "up"/"down" = raise/lower the phone; "closer"/"back" = move the phone toward/away from the subject; "tilt_up"/"tilt_down" = angle the lens up/down; "light" = find more light (move toward a window / turn on lights); "find" = the subject isn't in frame at all; "hold" = it matches the brief, keep still.
 
-Score 0–10 how well the frame matches the brief. Only say "hold" with score ≥ 8. Ignore the top and bottom edges of the frame, which have app overlays. Return ONLY JSON: {"move": "...", "tip": "max 7 words", "score": 0-10}`,
+Judge composition (subject placement and size, angle, straightness), light and clutter. Score 0–10 how well the frame matches the brief. Only say "hold" with score ≥ 8. Return ONLY JSON: {"move": "...", "tip": "max 7 words", "score": 0-10}`,
         },
         {
           role: "user",
           content: [
             {
               type: "text",
-              text: `SHOT BRIEF — Clip ${clip + 1} (${c.label})
+              text: `SHOT BRIEF — ${total > 1 ? `Carousel slide ${shot + 1} of ${total}` : "Photo"} (${c.label})
 Framing: ${FRAMING_META[framing].label} — ${FRAMING_META[framing].hint}
 Phone placement: ${c.camera}
-What should be in the shot: ${c.action}
-Camera: ${camera === "front" ? "front (selfie) camera, shown mirrored like a mirror" : "rear camera"}
-${c.onScreenText ? `Leave room near the ${c.textPlacement === "center" ? "middle" : "top"} of the frame for text.` : ""}`,
+What should be in the shot: ${c.subject}
+Styling: ${c.styling}
+Camera: ${camera === "front" ? "front (selfie) camera, shown mirrored like a mirror" : "rear camera"}`,
             },
             {
               type: "image_url",

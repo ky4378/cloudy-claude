@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/sheet";
 import { api } from "@/convex/_generated/api";
 import { CONTENT_TYPE_META } from "@/convex/lib/strategy";
+import { hasPhotoPlan } from "@/convex/lib/photoPlan";
 import { cn } from "@/lib/utils";
 import { useAction, useMutation } from "convex/react";
 import {
@@ -27,7 +28,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ShotListCard } from "./ShotListCard";
+import { PhotoPlanCard } from "./PhotoPlanCard";
 import { StatusBadge } from "./StatusBadge";
 import { allHashtags, copyText, errorMessage, longDate, type Post } from "./useAppData";
 
@@ -179,7 +180,7 @@ export function PostDetailSheet({
             <Section icon={Lightbulb} title="Hook">
               <p className="font-serif text-lg leading-snug">“{post.hook ?? post.videoScript?.hook ?? post.title}”</p>
             </Section>
-            {isVideo && <ShotListCard post={post} disabled={busy !== null} />}
+            {hasPhotoPlan(post.contentType) && <PhotoPlanCard post={post} disabled={busy !== null} />}
             <Section icon={Camera} title={isVideo ? "What to film" : "What to shoot"}>
               {post.photoInstructions}
             </Section>

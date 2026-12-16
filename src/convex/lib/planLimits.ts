@@ -122,7 +122,7 @@ export const CREDIT_COSTS: Record<UsageFeature, number> = {
   trendAnalysis: 5,
   recommendations: 3,
   coachMessages: 1,
-  cameraCoach: 1, // one guided-camera session per post (15 min of live AI framing tips)
+  cameraCoach: 1, // a photo plan, or one guided-camera session per post (15 min of live AI framing tips)
 };
 
 export const USAGE_FEATURES: UsageFeature[] = [
@@ -150,7 +150,7 @@ export const FEATURE_LABEL: Record<UsageFeature, string> = {
   trendAnalysis: "Trend analyses",
   recommendations: "Recommendation refreshes",
   coachMessages: "Coach messages",
-  cameraCoach: "AI camera coach",
+  cameraCoach: "Point & Shoot photo guide",
 };
 
 /** Rows of the pricing comparison table (landing page + billing page). */
@@ -179,7 +179,7 @@ export const PRICING_ROWS: PricingRow[] = [
   { label: "AI captions", values: { starter: true, growth: true, pro: true } },
   { label: "AI hashtags", values: { starter: true, growth: true, pro: true } },
   { label: "Reel ideas", values: { starter: true, growth: true, pro: true } },
-  { label: "Point & Shoot AI camera coach", values: { starter: true, growth: true, pro: true } },
+  { label: "Point & Shoot AI photo guide", values: { starter: true, growth: true, pro: true } },
   { label: "Reel scripts", values: { starter: "Basic", growth: "Advanced", pro: "Advanced" } },
   { label: "Trend insights", values: { starter: "Basic", growth: "Advanced", pro: "Advanced" } },
   { label: "Pick any days to regenerate", values: { starter: true, growth: true, pro: true } },

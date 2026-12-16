@@ -10,7 +10,7 @@
  *   4. generateHashtags           — fresh hashtag set for a post (applied)
  *   5. generateReelIdeas          — filmable Reel concepts
  *   6. generateReelScript         — full script for a post or an idea
- *   6b. generateShotList          — "Point & Shoot" clip-by-clip filming checklist
+ *   6b. generatePhotoPlan         — "Point & Shoot" guided photo checklist
  *   7. analyzeTrends              — industry / local trend report
  *   8. generateRecommendations    — prioritized next steps
  *
@@ -33,11 +33,12 @@ import {
   generateRecommendationsAI,
   generateReelIdeasAI,
   generateReelScriptAI,
-  generateShotListAI,
+  generatePhotoPlanAI,
   generateStrategyAI,
   generateTrendsAI,
   type PlanProgress,
 } from "./lib/insights";
+import { hasPhotoPlan } from "./lib/photoPlan";
 import { getLimitsFor } from "./lib/planLimits";
 import { toProfile } from "./plan";
 
@@ -76,7 +77,8 @@ const guard = async (
     | "reelIdeas"
     | "reelScripts"
     | "trendAnalysis"
-    | "recommendations",
+    | "recommendations"
+    | "cameraCoach",
 ) => {
   const check = await ctx.runQuery(internal.billing.canUseFeature, { userId, feature });
   if (!check.ok) throw new Error(check.reason);
@@ -93,7 +95,8 @@ const charge = (
     | "reelIdeas"
     | "reelScripts"
     | "trendAnalysis"
-    | "recommendations",
+    | "recommendations"
+    | "cameraCoach",
 ) => ctx.runMutation(internal.billing.incrementUsage, { userId, feature, businessId });
 
 const limitsFor = async (ctx: ActionCtx, userId: Id<"users">) => {
@@ -264,22 +267,23 @@ export const generateReelScript = action({
 });
 
 // ---------------------------------------------------------------------------
-// 6b. "Point & Shoot" shot list — clip-by-clip filming checklist for a Reel
+// 6b. "Point & Shoot" photo plan — guided shots for a Photo Post or Carousel
 // ---------------------------------------------------------------------------
 
-export const generateShotList = action({
+export const generatePhotoPlan = action({
   args: { postId: v.id("posts") },
   handler: async (ctx, { postId }) => {
     const { userId, business, post } = await requirePost(ctx, postId);
-    // Metered as a Reel script: same cost, same monthly counter.
-    await guard(ctx, userId, "reelScripts");
-    const shotList = await generateShotListAI(toProfile(business), postToPlan(post));
+    if (!hasPhotoPlan(post.contentType)) throw new Error("Photo plans are for Photo Posts and Carousels.");
+    // Metered on the same counter as the camera guide it feeds.
+    await guard(ctx, userId, "cameraCoach");
+    const photoPlan = await generatePhotoPlanAI(toProfile(business), postToPlan(post));
     await ctx.runMutation(internal.businesses.patchPostFields, {
       postId,
-      patch: { shotList },
+      patch: { photoPlan },
     });
-    await charge(ctx, userId, business._id, "reelScripts");
-    return { shotList };
+    await charge(ctx, userId, business._id, "cameraCoach");
+    return { photoPlan };
   },
 });
 

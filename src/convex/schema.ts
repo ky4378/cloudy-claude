@@ -91,6 +91,8 @@ export const videoScriptValidator = v.object({
   broll: v.array(v.string()),
 });
 
+// Legacy: Reel shot lists (Dec 2026), replaced by photoPlan. Kept so any
+// rows written while it was live still validate. No longer read or written.
 export const shotListValidator = v.object({
   generatedAt: v.number(),
   source: v.union(v.literal("ai"), v.literal("engine")),
@@ -112,6 +114,24 @@ export const shotListValidator = v.object({
   ),
   audio: v.string(),
   filmed: v.array(v.number()),
+});
+
+export const photoPlanValidator = v.object({
+  generatedAt: v.number(),
+  source: v.union(v.literal("ai"), v.literal("engine")),
+  template: v.string(),
+  goal: v.string(),
+  shootTime: v.string(),
+  shots: v.array(
+    v.object({
+      label: v.string(),
+      framing: v.string(), // closeup | overhead | medium | wide | selfie | pov
+      camera: v.string(),
+      subject: v.string(),
+      styling: v.string(),
+    }),
+  ),
+  taken: v.array(v.number()),
 });
 
 const schema = defineSchema(
@@ -197,7 +217,8 @@ const schema = defineSchema(
       hook: v.optional(v.string()),
       photoInstructions: v.string(), // what to film / take
       videoScript: v.optional(videoScriptValidator),
-      shotList: v.optional(shotListValidator), // "Point & Shoot" filming checklist
+      shotList: v.optional(shotListValidator), // legacy, unused — see shotListValidator
+      photoPlan: v.optional(photoPlanValidator), // "Point & Shoot" guided photo checklist
       captionShort: v.string(),
       captionLong: v.string(),
       cta: v.string(),
