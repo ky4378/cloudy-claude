@@ -3,6 +3,7 @@ import { Faq } from "@/components/marketing/Faq";
 import { Footer } from "@/components/marketing/Footer";
 import { AnchorLink, Nav } from "@/components/marketing/Nav";
 import { HeroMockup, ProductMockup } from "@/components/marketing/PlanMockup";
+import { PointShootSpotlight } from "@/components/marketing/PointShootSpotlight";
 import { FreeTrialCard, PricingCards, PricingTable } from "@/components/marketing/PricingSection";
 import { Eyebrow, SectionHeading } from "@/components/marketing/SectionHeading";
 import { GlassBackdrop } from "@/components/pilot/GlassBackdrop";
@@ -11,6 +12,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { cn } from "@/lib/utils";
 import {
+  Aperture,
   ArrowRight,
   BarChart3,
   CalendarCheck2,
@@ -71,6 +73,7 @@ const FEATURES = [
   { icon: TrendingUp, title: "Trend & opportunity insights", body: "Identify relevant trends and opportunities for your industry." },
   { icon: Captions, title: "Captions & hashtags", body: "Ready-to-use captions and relevant hashtags." },
   { icon: Clapperboard, title: "Reel ideas & scripts", body: "Practical Reel concepts, hooks and scripts you can actually film." },
+  { icon: Aperture, title: "AI photo guide", body: "A live camera coach that helps you take the shot for every photo and carousel." },
   { icon: Fingerprint, title: "Personalized to your brand", body: "Content adapted to your business, audience, goals and tone." },
 ];
 
@@ -119,7 +122,7 @@ function Hero({ authed }: { authed: boolean }) {
           <p className="mx-auto mt-7 max-w-2xl text-base leading-relaxed text-secondary-text md:text-lg">
             Stop wondering what to post. Cloudy creates a complete 30-day marketing plan for your
             business — including what to post, what to film, captions, hashtags, Reel ideas, scripts
-            and posting times. You just create and post.
+            and posting times. Then an AI camera guide helps you take the photos. You just post.
           </p>
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button asChild size="lg" className="h-12 rounded-full px-7 text-base">
@@ -337,7 +340,7 @@ function Pricing() {
           <SectionHeading
             eyebrow="Pricing"
             title="Simple plans for every stage."
-            description="Every plan includes AI captions, hashtags, Reel ideas and a personalized 30-day marketing plan. Pick the amount of AI you need."
+            description="Every plan includes AI captions, hashtags, Reel ideas, the Point & Shoot AI photo guide and a personalized 30-day marketing plan. Pick the amount of AI you need."
           />
         </FadeUp>
         <FadeUp delay={0.08} className="mt-14">
@@ -428,6 +431,7 @@ export default function Landing() {
         <BusinessTypes />
         <HowItWorks />
         <Product />
+        <PointShootSpotlight />
         <Features />
         <Personalization />
         <Benefits />
